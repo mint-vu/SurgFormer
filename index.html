@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SurgFormer: Scalable Learning of Organ Deformation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f7f8fa;
+      --card: #ffffff;
+      --border: #e4e7ed;
+      --border-strong: #d0d5de;
+      --accent: #2563eb;
+      --accent-light: #eff4ff;
+      --text: #374151;
+      --heading: #0f172a;
+      --muted: #6b7280;
+      --muted-light: #9ca3af;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+
+    /* ---- NAV ---- */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      justify-content: center;
+      padding: 0.9rem 2rem;
+      background: rgba(255,255,255,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      max-width: 1000px;
+      width: 100%;
+    }
+
+    .nav-brand {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1rem;
+      color: var(--heading);
+      text-decoration: none;
+      margin-right: auto;
+    }
+
+    .nav-links { display: flex; gap: 1.5rem; list-style: none; }
+    @media (max-width: 520px) { .nav-links { display: none; } }
+    .nav-links a { font-size: 0.82rem; color: var(--muted); text-decoration: none; transition: color 0.2s; }
+    .nav-links a:hover { color: var(--heading); }
+
+    /* ---- HERO ---- */
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 7rem 2rem 4rem;
+      text-align: center;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 70% 50% at 50% -10%, rgba(37,99,235,0.06) 0%, transparent 70%),
+        radial-gradient(ellipse 40% 30% at 90% 90%, rgba(37,99,235,0.04) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 48px 48px;
+      opacity: 0.45;
+      pointer-events: none;
+      mask-image: radial-gradient(ellipse 80% 70% at 50% 50%, black 30%, transparent 100%);
+    }
+
+    h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      color: var(--heading);
+      line-height: 1.18;
+      max-width: 860px;
+      margin-bottom: 2rem;
+      animation: fadeUp 0.7s 0.1s ease both;
+      position: relative;
+    }
+
+    h1 em { font-style: italic; color: var(--accent); }
+
+    .authors {
+      font-size: 0.95rem;
+      color: var(--muted);
+      max-width: 740px;
+      animation: fadeUp 0.7s 0.2s ease both;
+      line-height: 2;
+      position: relative;
+    }
+
+    .authors a { color: var(--text); text-decoration: none; transition: color 0.2s; }
+    .authors a:hover { color: var(--accent); }
+    .authors sup { font-size: 0.65em; color: var(--accent); }
+
+    .affil-row {
+      margin-top: 0.6rem;
+      font-size: 0.81rem;
+      color: var(--muted);
+      animation: fadeUp 0.7s 0.3s ease both;
+      position: relative;
+      max-width: 760px;
+      line-height: 1.7;
+    }
+
+    .equal-note {
+      font-size: 0.78rem;
+      color: var(--muted-light);
+      margin-top: 0.3rem;
+      font-style: italic;
+      animation: fadeUp 0.7s 0.35s ease both;
+      position: relative;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      justify-content: center;
+      margin-top: 2.5rem;
+      animation: fadeUp 0.7s 0.4s ease both;
+      position: relative;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.875rem;
+      font-weight: 500;
+      padding: 0.55rem 1.3rem;
+      border-radius: 6px;
+      text-decoration: none;
+      transition: all 0.2s;
+      border: 1px solid transparent;
+      cursor: pointer;
+    }
+
+    .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .btn-primary:hover { background: #1d4ed8; border-color: #1d4ed8; transform: translateY(-1px); box-shadow: 0 4px 16px rgba(37,99,235,0.25); }
+
+    .btn-outline { background: #fff; color: var(--text); border-color: var(--border-strong); }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); transform: translateY(-1px); box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+
+    .btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+
+    /* ---- TEASER ---- */
+    .teaser-section {
+      padding: 0 2rem 5rem;
+      max-width: 1100px;
+      margin: 0 auto;
+      animation: fadeUp 0.8s 0.5s ease both;
+    }
+
+    .teaser-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.06), 0 4px 24px rgba(0,0,0,0.04);
+    }
+
+    .teaser-caption {
+      padding: 1.2rem 1.75rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.875rem;
+      color: var(--muted);
+      line-height: 1.65;
+      background: var(--surface);
+    }
+
+    .teaser-caption strong { color: var(--heading); }
+
+    /* ---- SECTIONS ---- */
+    section {
+      padding: 5rem 2rem;
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    section + section { padding-top: 0; }
+
+    .section-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 0.65rem;
+    }
+
+    h2 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(1.6rem, 3vw, 2.1rem);
+      color: var(--heading);
+      margin-bottom: 1.25rem;
+    }
+
+    p { margin-bottom: 1rem; color: var(--text); }
+
+    /* ---- ABSTRACT ---- */
+    .abstract-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 1.75rem 2rem;
+      font-size: 1rem;
+      line-height: 1.85;
+      color: var(--text);
+    }
+
+    /* ---- KEYWORDS ---- */
+    .keyword-list { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
+
+    .keyword {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      padding: 0.28rem 0.75rem;
+      border-radius: 4px;
+      background: var(--accent-light);
+      border: 1px solid rgba(37,99,235,0.15);
+      color: var(--accent);
+    }
+
+    /* ---- CONTRIBUTIONS ---- */
+    .contrib-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-top: 0.5rem;
+    }
+
+    .contrib-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.4rem;
+      position: relative;
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+    }
+
+    .contrib-card:hover { border-color: rgba(37,99,235,0.4); transform: translateY(-2px); box-shadow: 0 4px 20px rgba(0,0,0,0.07); }
+
+    .contrib-num {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.2rem;
+      color: rgba(37,99,235,0.1);
+      position: absolute;
+      top: 0.75rem; right: 1rem;
+      line-height: 1;
+    }
+
+    .contrib-card h3 { font-size: 0.9rem; font-weight: 600; color: var(--heading); margin-bottom: 0.45rem; }
+    .contrib-card p { font-size: 0.85rem; color: var(--muted); margin: 0; }
+
+    /* ---- ARCHITECTURE ---- */
+    .arch-diagram {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.75rem;
+      margin-top: 1.5rem;
+    }
+
+    .arch-row { display: flex; gap: 0.75rem; align-items: stretch; flex-wrap: wrap; }
+
+    .arch-block {
+      flex: 1;
+      min-width: 130px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .arch-block-title { font-size: 0.78rem; font-weight: 600; color: var(--heading); margin-bottom: 0.35rem; }
+    .arch-block-sub { font-size: 0.7rem; color: var(--muted); line-height: 1.4; }
+
+    .arch-block.highlight { border-color: rgba(37,99,235,0.4); background: var(--accent-light); }
+    .arch-block.highlight .arch-block-title { color: var(--accent); }
+
+    .arch-arrow { display: flex; align-items: center; color: var(--border-strong); font-size: 1rem; flex-shrink: 0; }
+
+    .branches { display: flex; flex-direction: column; gap: 0.45rem; flex: 2; }
+
+    .branch-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 0.55rem 0.9rem;
+      font-size: 0.8rem;
+    }
+
+    .branch-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .branch-label { color: var(--heading); font-weight: 500; }
+    .branch-desc { color: var(--muted); }
+
+    /* ---- RESULTS ---- */
+    .metrics-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 1.5rem;
+    }
+
+    .metric-item { background: #fff; padding: 1.4rem 1.25rem; text-align: center; }
+
+    .metric-val {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.9rem;
+      color: var(--accent);
+      line-height: 1;
+      margin-bottom: 0.3rem;
+    }
+
+    .metric-label { font-size: 0.73rem; color: var(--muted); line-height: 1.3; }
+
+    .results-wrapper { overflow-x: auto; margin-top: 1.25rem; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+    thead tr { border-bottom: 2px solid var(--border); }
+
+    th {
+      font-weight: 500;
+      color: var(--muted);
+      padding: 0.7rem 1rem;
+      text-align: left;
+      font-size: 0.78rem;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 0.6rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    .row-best { background: var(--accent-light); }
+    .row-best td { color: var(--heading); }
+    .best { color: var(--accent); font-weight: 600; }
+    .table-title { font-size: 0.84rem; color: var(--muted); margin-bottom: 0.6rem; font-style: italic; }
+
+    /* ---- NOTE BANNER ---- */
+    .note-banner {
+      background: var(--accent-light);
+      border: 1px solid rgba(37,99,235,0.2);
+      border-radius: 8px;
+      padding: 0.9rem 1.4rem;
+      font-size: 0.875rem;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 2rem;
+    }
+
+    .note-banner .icon { font-size: 1rem; flex-shrink: 0; }
+
+    /* ---- DATASETS ---- */
+    .dataset-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      margin-top: 1.25rem;
+    }
+
+    @media (max-width: 600px) { .dataset-grid { grid-template-columns: 1fr; } }
+
+    .dataset-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+    }
+
+    .dataset-card h3 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.15rem;
+      color: var(--heading);
+      margin-bottom: 0.6rem;
+    }
+
+    .dataset-stat {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.38rem 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.84rem;
+    }
+
+    .dataset-stat:last-child { border-bottom: none; }
+    .stat-label { color: var(--muted); }
+    .stat-val { color: var(--heading); font-weight: 500; font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; }
+
+    /* ---- BIBTEX ---- */
+    .bibtex-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.5rem 1.75rem;
+      position: relative;
+      margin-top: 1rem;
+    }
+
+    .bibtex-card pre {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      color: var(--text);
+      line-height: 1.7;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 1rem; right: 1rem;
+      background: #fff;
+      border: 1px solid var(--border-strong);
+      color: var(--muted);
+      font-size: 0.74rem;
+      padding: 0.28rem 0.7rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      transition: all 0.2s;
+    }
+
+    .copy-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* ---- DIVIDER ---- */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      max-width: 1000px;
+      margin: 0 auto;
+    }
+
+    /* ---- FOOTER ---- */
+    footer {
+      text-align: center;
+      padding: 2.5rem 2rem;
+      font-size: 0.82rem;
+      color: var(--muted-light);
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: var(--accent); }
+
+    /* ---- ANIMATIONS ---- */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.55s ease, transform 0.55s ease;
+    }
+
+    .reveal.visible { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <a class="nav-brand" href="#">SurgFormer</a>
+    <ul class="nav-links">
+      <li><a href="#abstract">Abstract</a></li>
+      <li><a href="#method">Method</a></li>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#datasets">Datasets</a></li>
+      <li><a href="#bibtex">BibTeX</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="grid-bg"></div>
+  <h1><em>SurgFormer:</em> Scalable Learning of Organ Deformation with Resection Support and Real-Time Inference</h1>
+
+  <div class="authors">
+    <a href="#">Ashkan Shahbazi</a><sup>1,4,★</sup>&ensp;
+    <a href="#">Elaheh Akbari</a><sup>1,4,★</sup>&ensp;
+    <a href="#">Kyvia Pereira</a><sup>2,4</sup>&ensp;
+    <a href="#">Jon S. Heiselman</a><sup>2,4</sup>&ensp;
+    <a href="#">Annie Benson</a><sup>2,4</sup>&ensp;
+    <a href="#">Garrison Lawrence Horswill Johnston</a><sup>3,4</sup>&ensp;
+    <a href="#">Jie Ying Wu</a><sup>1,4</sup>&ensp;
+    <a href="#">Nabil Simaan</a><sup>3,4</sup>&ensp;
+    <a href="#">Michael Miga</a><sup>2,4</sup>&ensp;
+    <a href="#">Soheil Kolouri</a><sup>1,4</sup>
+  </div>
+  <div class="affil-row">
+    <sup>1</sup> Department of Computer Science, College of Connected Computing, Vanderbilt University &nbsp;&nbsp;
+    <sup>2</sup> Department of Biomedical Engineering, Vanderbilt University &nbsp;&nbsp;
+    <sup>3</sup> Department of Mechanical Engineering, Vanderbilt University &nbsp;&nbsp;
+    <sup>4</sup> Vanderbilt Institute for Surgery and Engineering (VISE)
+  </div>
+  <div class="equal-note"><sup>★</sup> Equal contribution</div>
+
+  <div class="btn-row">
+    <a class="btn btn-primary" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+      Paper (PDF)
+    </a>
+    <a class="btn btn-outline" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      arXiv
+    </a>
+    <a class="btn btn-outline" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>
+      Code (coming soon)
+    </a>
+    <a class="btn btn-outline" href="#">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Data (coming soon)
+    </a>
+  </div>
+</div>
+
+<!-- TEASER -->
+<div class="teaser-section reveal">
+  <div class="teaser-box">
+    <img src="assets/teaser.jpg" style="width:100%;display:block;" alt="SurgFormer teaser" />
+    <div class="teaser-caption">
+      <strong>SurgFormer</strong> enables real-time, anatomically plausible soft-tissue simulation for minimally invasive surgery, jointly modeling tool-driven deformation and topology-changing resection. We demonstrate <strong>cholecystectomy</strong> (top) and <strong>appendectomy</strong> (bottom); each row shows the input, predicted deformation under tool interaction, and resulting resection state, highlighting geometric fidelity and visual realism.
+    </div>
+  </div>
+</div>
+
+<!-- ABSTRACT -->
+<section id="abstract" class="reveal">
+  <div class="section-label">Abstract</div>
+  <h2>Overview</h2>
+  <div class="abstract-card">
+    We introduce <strong>SurgFormer</strong>, a multiresolution gated transformer for data-driven soft tissue simulation on volumetric meshes. High-fidelity biomechanical solvers are often too costly for interactive use, so we train SurgFormer on solver-generated data to predict nodewise displacement fields at near-real-time rates. SurgFormer builds a fixed mesh hierarchy and applies repeated multibranch blocks that combine local message passing, coarse global self-attention, and pointwise feedforward updates, fused by learned per-node, per-channel gates to adaptively integrate local and long-range information while remaining scalable on large meshes. For cut-conditioned simulation, resection information is encoded as a learned cut embedding and provided as an additional input, enabling a unified model for both standard deformation prediction and topology-altering cases. We also introduce two surgical simulation datasets generated under a unified protocol with XFEM-based supervision: a cholecystectomy resection dataset and an appendectomy manipulation and resection dataset with cut and uncut cases. To our knowledge, this is the first learned volumetric surrogate setting to study XFEM-supervised cut-conditioned deformation within the same volumetric pipeline as standard deformation prediction.
+  </div>
+  <div class="keyword-list">
+    <span class="keyword">Soft Tissue Deformation</span>
+    <span class="keyword">Geometric Deep Learning</span>
+    <span class="keyword">Surgical Simulation</span>
+    <span class="keyword">XFEM</span>
+    <span class="keyword">Real-Time Inference</span>
+    <span class="keyword">Transformer</span>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- CONTRIBUTIONS -->
+<section id="contributions" class="reveal">
+  <div class="section-label">Contributions</div>
+  <h2>What We Introduce</h2>
+  <div class="contrib-grid">
+    <div class="contrib-card">
+      <div class="contrib-num">01</div>
+      <h3>SurgFormer Architecture</h3>
+      <p>A multiresolution gated transformer combining local message passing, coarse-level global attention, and pointwise updates in a scalable unified block.</p>
+    </div>
+    <div class="contrib-card">
+      <div class="contrib-num">02</div>
+      <h3>Cut-Conditioned Deformation</h3>
+      <p>First unified volumetric surrogate for both standard and topology-changing deformation prediction under the same XFEM-supervised pipeline.</p>
+    </div>
+    <div class="contrib-card">
+      <div class="contrib-num">03</div>
+      <h3>Two New Datasets</h3>
+      <p>Procedure-level surgical simulation datasets for cholecystectomy resection and appendectomy manipulation/resection under a unified protocol.</p>
+    </div>
+    <div class="contrib-card">
+      <div class="contrib-num">04</div>
+      <h3>Comprehensive Benchmarks</h3>
+      <p>Unified accuracy/efficiency benchmarks, architectural ablations, cross-task transfer studies, and adversarial smoothness stress tests.</p>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- METHOD -->
+<section id="method" class="reveal">
+  <div class="section-label">Method</div>
+  <h2>SurgFormer Architecture</h2>
+  <p>SurgFormer processes volumetric organ meshes through a fixed multi-level hierarchy. At each level, a <strong>multibranch block</strong> adaptively combines three complementary information streams via learned per-node, per-channel gates — enabling global context without sacrificing scalability at fine resolutions.</p>
+
+  <div class="arch-diagram">
+    <div class="arch-row">
+      <div class="arch-block">
+        <div class="arch-block-title">Input Features</div>
+        <div class="arch-block-sub">Node coords · Tool signal · BC indicator · Cut embedding (optional)</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-block">
+        <div class="arch-block-title">Adapter</div>
+        <div class="arch-block-sub">Maps raw features to model width D</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-block highlight">
+        <div class="arch-block-title">Encoder</div>
+        <div class="arch-block-sub">SurgFormer blocks + max-pool downsampling (L levels)</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-block highlight">
+        <div class="arch-block-title">Decoder</div>
+        <div class="arch-block-sub">Broadcast upsampling + skip connections</div>
+      </div>
+      <div class="arch-arrow">→</div>
+      <div class="arch-block">
+        <div class="arch-block-title">Output Head</div>
+        <div class="arch-block-sub">Linear → nodewise 3D displacement</div>
+      </div>
+    </div>
+
+    <div style="margin-top:1.5rem;">
+      <div style="font-size:0.79rem;color:var(--muted);margin-bottom:0.65rem;font-weight:500;">Multibranch Block — three fused branches per level:</div>
+      <div class="branches">
+        <div class="branch-item">
+          <div class="branch-dot" style="background:#2563eb;"></div>
+          <span class="branch-label">Local branch</span>
+          <span class="branch-desc">— message passing on fine-scale graph edges for local geometry</span>
+        </div>
+        <div class="branch-item">
+          <div class="branch-dot" style="background:#0ea5e9;"></div>
+          <span class="branch-label">Global branch</span>
+          <span class="branch-desc">— self-attention restricted to coarse levels for long-range context</span>
+        </div>
+        <div class="branch-item">
+          <div class="branch-dot" style="background:#6366f1;"></div>
+          <span class="branch-label">Feedforward branch</span>
+          <span class="branch-desc">— pointwise MLP for per-node feature refinement</span>
+        </div>
+      </div>
+      <div style="margin-top:0.7rem;font-size:0.79rem;color:var(--muted);">Branches are fused by learned per-node, per-channel softmax gates <strong style="color:var(--text)">Γ</strong>, enabling adaptive integration without fixed weighting.</div>
+    </div>
+  </div>
+
+  <img src="assets/architecture.jpg" style="width:100%;border-radius:8px;border:1px solid var(--border);margin-top:1.5rem;" alt="SurgFormer architecture figure" />
+
+  <p style="margin-top:1.5rem;">For <strong>cut-conditioned deformation</strong>, a learned embedding encodes the binary per-node resection indicator and is concatenated to the base node features before the input Adapter — no architectural changes required, and the mesh graph remains fixed throughout.</p>
+</section>
+
+<div class="divider"></div>
+
+<!-- RESULTS -->
+<section id="results" class="reveal">
+  <div class="section-label">Results</div>
+  <h2>Quantitative Performance</h2>
+
+  <div class="note-banner">
+    <span class="icon">ℹ️</span>
+    All results are averaged over 3 random seeds. Metrics: normalized RMSE ↓, normalized Max Error ↓, Deformation Capture Metric (DCM) ↑, inference time per sample ↓.
+  </div>
+
+  <div class="metrics-strip">
+    <div class="metric-item">
+      <div class="metric-val">97.2%</div>
+      <div class="metric-label">DCM on deformation task</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-val">0.6ms</div>
+      <div class="metric-label">Inference per sample</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-val">6.5M</div>
+      <div class="metric-label">Parameters</div>
+    </div>
+    <div class="metric-item">
+      <div class="metric-val">83.6%</div>
+      <div class="metric-label">DCM on cut-conditioned task</div>
+    </div>
+  </div>
+
+  <!-- Table 1 -->
+  <div style="margin-top:2.5rem;">
+    <div class="section-label">Table 1</div>
+    <p class="table-title">Soft-tissue deformation modeling — comparison with baselines under the linear FEM evaluation protocol.</p>
+    <div class="results-wrapper">
+      <table>
+        <thead>
+          <tr><th>Method</th><th>RMSE ↓</th><th>Max Err ↓</th><th>DCM ↑</th><th>Time (ms) ↓</th><th>Params (M)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>GAOT</td><td>0.028</td><td>0.034</td><td>96.36 <small style="color:var(--muted-light)">±0.88</small></td><td><strong class="best">0.53</strong> <small style="color:var(--muted-light)">±0.04</small></td><td>7.2</td></tr>
+          <tr><td>NIN</td><td>0.033</td><td>0.045</td><td>93.61 <small style="color:var(--muted-light)">±0.61</small></td><td>1.57 <small style="color:var(--muted-light)">±0.15</small></td><td>6.8</td></tr>
+          <tr><td>MGN-T</td><td>0.083</td><td>0.122</td><td>86.76 <small style="color:var(--muted-light)">±1.27</small></td><td>1.31 <small style="color:var(--muted-light)">±0.09</small></td><td>6.2</td></tr>
+          <tr><td>PointNet</td><td>0.030</td><td>0.038</td><td>96.37 <small style="color:var(--muted-light)">±0.33</small></td><td>1.28 <small style="color:var(--muted-light)">±0.05</small></td><td>6.0</td></tr>
+          <tr><td>PVCNN</td><td>0.039</td><td>0.053</td><td>92.58 <small style="color:var(--muted-light)">±1.34</small></td><td>1.69 <small style="color:var(--muted-light)">±0.23</small></td><td>6.0</td></tr>
+          <tr class="row-best">
+            <td><strong>SurgFormer</strong></td>
+            <td><strong class="best">0.018</strong></td>
+            <td><strong class="best">0.022</strong></td>
+            <td><strong class="best">97.21</strong> <small style="color:var(--muted)">±1.06</small></td>
+            <td>0.64 <small style="color:var(--muted)">±0.07</small></td>
+            <td>6.5</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Table 2 -->
+  <div style="margin-top:2.5rem;">
+    <div class="section-label">Table 2</div>
+    <p class="table-title">Cholecystectomy cut-conditioned deformation — each entry reports performance without → with cut conditioning.</p>
+    <div class="results-wrapper">
+      <table>
+        <thead>
+          <tr><th>Method</th><th>RMSE ↓</th><th>Max Err ↓</th><th>DCM ↑</th><th>Time (ms) ↓</th><th>Params (M)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>GAOT</td><td>0.158 → 0.133</td><td>0.289 → 0.221</td><td>63.35 → 72.26 <small style="color:var(--muted-light)">±1.11</small></td><td><strong class="best">0.51</strong> <small style="color:var(--muted-light)">±0.04</small></td><td>7.2</td></tr>
+          <tr><td>NIN</td><td>0.216 → 0.185</td><td>0.364 → 0.284</td><td>61.11 → 69.78 <small style="color:var(--muted-light)">±0.93</small></td><td>1.56 <small style="color:var(--muted-light)">±0.17</small></td><td>6.8</td></tr>
+          <tr><td>PointNet</td><td>0.199 → 0.157</td><td>0.334 → 0.181</td><td>62.03 → 70.12 <small style="color:var(--muted-light)">±0.26</small></td><td>1.33 <small style="color:var(--muted-light)">±0.06</small></td><td>6.0</td></tr>
+          <tr><td>PVCNN</td><td>0.227 → 0.144</td><td>0.382 → 0.173</td><td>64.45 → 72.05 <small style="color:var(--muted-light)">±1.62</small></td><td>1.59 <small style="color:var(--muted-light)">±0.18</small></td><td>6.0</td></tr>
+          <tr class="row-best">
+            <td><strong>SurgFormer</strong></td>
+            <td>0.143 → <strong class="best">0.112</strong></td>
+            <td>0.191 → <strong class="best">0.164</strong></td>
+            <td>66.85 → <strong class="best">83.61</strong> <small style="color:var(--muted)">±0.44</small></td>
+            <td>0.72 <small style="color:var(--muted)">±0.09</small></td>
+            <td>6.5</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Table 3 -->
+  <div style="margin-top:2.5rem;">
+    <div class="section-label">Table 3</div>
+    <p class="table-title">Appendectomy — mixed uncut and cut cases with cut conditioning (c = 0 for uncut).</p>
+    <div class="results-wrapper">
+      <table>
+        <thead>
+          <tr><th>Method</th><th>RMSE ↓</th><th>Max Err ↓</th><th>DCM ↑</th><th>Time (ms) ↓</th><th>Params (M)</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>GAOT</td><td>0.164</td><td>0.272</td><td>79.44 <small style="color:var(--muted-light)">±1.17</small></td><td>0.49 <small style="color:var(--muted-light)">±0.08</small></td><td>7.2</td></tr>
+          <tr><td>NIN</td><td>0.155</td><td>0.263</td><td>80.24 <small style="color:var(--muted-light)">±2.24</small></td><td>0.81 <small style="color:var(--muted-light)">±0.14</small></td><td>6.8</td></tr>
+          <tr><td>PointNet</td><td>0.180</td><td>0.293</td><td>76.78 <small style="color:var(--muted-light)">±0.73</small></td><td>1.07 <small style="color:var(--muted-light)">±0.13</small></td><td>6.0</td></tr>
+          <tr><td>PVCNN</td><td><strong class="best">0.119</strong></td><td>0.257</td><td><strong class="best">88.74</strong> <small style="color:var(--muted-light)">±1.80</small></td><td>1.23 <small style="color:var(--muted-light)">±0.19</small></td><td>6.0</td></tr>
+          <tr class="row-best">
+            <td><strong>SurgFormer</strong></td>
+            <td>0.135</td>
+            <td><strong class="best">0.228</strong></td>
+            <td>87.61 <small style="color:var(--muted)">±2.02</small></td>
+            <td><strong class="best">0.48</strong> <small style="color:var(--muted)">±0.08</small></td>
+            <td>6.0</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- DATASETS -->
+<section id="datasets" class="reveal">
+  <div class="section-label">Datasets</div>
+  <h2>Surgical Simulation Datasets</h2>
+  <p>We introduce two procedure-level datasets generated under a unified XFEM protocol, covering both standard tool-driven deformation and cut-conditioned resection cases.</p>
+  <img src="assets/biomech.jpg" style="width:100%;border-radius:8px;border:1px solid var(--border);margin-top:1rem;" alt="XFEM data generation pipeline" />
+
+  <div class="dataset-grid">
+    <div class="dataset-card">
+      <h3>Cholecystectomy</h3>
+      <p style="font-size:0.875rem;color:var(--muted);margin-bottom:1rem;">Gallbladder removal with progressive resection along the liver-gallbladder interface.</p>
+      <div class="dataset-stat"><span class="stat-label">Vertices</span><span class="stat-val">13,085</span></div>
+      <div class="dataset-stat"><span class="stat-label">Tetrahedra</span><span class="stat-val">48,911</span></div>
+      <div class="dataset-stat"><span class="stat-label">Resection stages</span><span class="stat-val">25</span></div>
+      <div class="dataset-stat"><span class="stat-label">Total solutions</span><span class="stat-val">~14,000</span></div>
+      <div class="dataset-stat"><span class="stat-label">Anatomy</span><span class="stat-val">Liver · Gallbladder · Vasculature</span></div>
+    </div>
+    <div class="dataset-card">
+      <h3>Appendectomy</h3>
+      <p style="font-size:0.875rem;color:var(--muted);margin-bottom:1rem;">Mixed cut and uncut cases with manipulation and resection of the appendix.</p>
+      <div class="dataset-stat"><span class="stat-label">Vertices</span><span class="stat-val">7,870</span></div>
+      <div class="dataset-stat"><span class="stat-label">Tetrahedra</span><span class="stat-val">29,723</span></div>
+      <div class="dataset-stat"><span class="stat-label">Resection stages</span><span class="stat-val">25</span></div>
+      <div class="dataset-stat"><span class="stat-label">Cases</span><span class="stat-val">Cut + Uncut (unified)</span></div>
+      <div class="dataset-stat"><span class="stat-label">Anatomy</span><span class="stat-val">Cecum · Ileum · Appendix · Mesoappendix</span></div>
+    </div>
+  </div>
+
+  <div class="note-banner" style="margin-top:1.5rem;margin-bottom:0;">
+    <span class="icon">🔓</span>
+    Code and datasets will be released upon acceptance. Generated using <strong>getFEM</strong> with XFEM (E = 2100 Pa, ν = 0.45) and segmented from CT volumes using <strong>3D Slicer</strong>.
+  </div>
+</section>
+
+<div class="divider"></div>
+
+<!-- BIBTEX -->
+<section id="bibtex" class="reveal">
+  <div class="section-label">Citation</div>
+  <h2>BibTeX</h2>
+  <div class="bibtex-card">
+    <button class="copy-btn" onclick="copyBibtex(this)">Copy</button>
+    <pre id="bibtex-text">@article{shahbazi2026surgformer,
+  title   = {SurgFormer: Scalable Learning of Organ Deformation
+             with Resection Support and Real-Time Inference},
+  author  = {Shahbazi, Ashkan and Akbari, Elaheh and
+             Pereira, Kyvia and Heiselman, Jon S. and
+             Benson, Annie and Johnston, Garrison Lawrence Horswill and
+             Wu, Jie Ying and Simaan, Nabil and
+             Miga, Michael and Kolouri, Soheil},
+  journal = {arXiv preprint arXiv:XXXX.XXXXX},
+  year    = {2026},
+}</pre>
+  </div>
+</section>
+
+<footer>
+  <p>SurgFormer &nbsp;·&nbsp; 2026 &nbsp;·&nbsp;
+    <a href="#">Paper</a> &nbsp;·&nbsp;
+    <a href="#">Code</a> &nbsp;·&nbsp;
+    <a href="#">Data</a>
+  </p>
+</footer>
+
+<script>
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) { e.target.classList.add('visible'); observer.unobserve(e.target); }
+    });
+  }, { threshold: 0.1 });
+  document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+  function copyBibtex(btn) {
+    const text = document.getElementById('bibtex-text').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+    });
+  }
+</script>
+</body>
+</html>
